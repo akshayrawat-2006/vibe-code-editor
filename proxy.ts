@@ -9,11 +9,9 @@ import {
 
 import authConfig from "./auth.config";
 
-
 const { auth } = NextAuth(authConfig);
 
-// @ts-ignore
-export default auth((req) => {
+export const proxy = auth((req) => {
   const { nextUrl } = req;
   const isLoggedIn = !!req.auth;
 
@@ -23,25 +21,26 @@ export default auth((req) => {
 
   const isAuthRoute = authRoutes.includes(nextUrl.pathname);
 
-  if (isApiAuthRoute) { //This check ensures that all NextAuth internal API routes starting with /api/auth (defined in apiAuthPrefix) can execute freely without middleware interfering or redirecting them.
+  if (isApiAuthRoute) {
     return null;
   }
 
-  if (isAuthRoute) { //if we are at the login page , check if already logged in or not--> if yes then redirect to home page else do nothing.    
+  if (isAuthRoute) {
     if (isLoggedIn) {
       return Response.redirect(new URL(DEFAULT_LOGIN_REDIRECT, nextUrl));
     }
     return null;
   }
 
-  if(!isLoggedIn && !isPublicRoute){ // if not login and try to access protected routes then redirect to login page.
-    return Response.redirect(new URL("/auth/sign-in" , nextUrl))
+  if (!isLoggedIn && !isPublicRoute) {
+    return Response.redirect(new URL("/auth/sign-in", nextUrl));
   }
 
-  return null
+  return null;
 });
 
+export default proxy;
+
 export const config = {
-  // copied from clerk
   matcher: ["/((?!.+\\.[\\w]+$|_next).*)", "/", "/(api|trpc)(.*)"],
 };

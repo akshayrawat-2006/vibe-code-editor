@@ -4,10 +4,11 @@
 
 import NextAuth from "next-auth"
 import { PrismaAdapter } from "@auth/prisma-adapter"
+import { UserRole } from "@prisma/client"
 
 import authConfig from "./auth.config"
 import db from "@/src/db";
-import { getAccountByUserId, getUserById } from "@/features/auth/actions";
+import { getUserById } from "@/features/auth/actions";
 
  
 export const { auth, handlers, signIn, signOut } = NextAuth({
@@ -15,7 +16,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     /**
      * Handle user creation and account linking after a successful sign-in
      */
-    async signIn({ user, account, profile }) {
+    async signIn({ user, account }) {
       if (!user || !account) return false;
 
       // Check if the user already exists
@@ -32,7 +33,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
             image: user.image,
            
             accounts: {
-              // @ts-ignore
+              // @ts-expect-error Prisma Account types nested create
               create: {
                 type: account.type,
                 provider: account.provider,
@@ -75,7 +76,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
               tokenType: account.token_type,
               scope: account.scope,
               idToken: account.id_token,
-              // @ts-ignore
+              // @ts-expect-error Prisma Account types sessionState
               sessionState: account.session_state,
             },
           });
@@ -85,13 +86,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       return true;
     },
 
-    async jwt({ token, user, account }) {
+    async jwt({ token }) {
       if(!token.sub) return token; // sub -> id
       const existingUser = await getUserById(token.sub)
 
       if(!existingUser) return token;
 
-      const exisitingAccount = await getAccountByUserId(existingUser.id);
 // add information in token 
       token.name = existingUser.name;
       token.email = existingUser.email;
@@ -106,8 +106,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       session.user.id = token.sub
     } 
 
-    if(token.sub && session.user){
-      session.user.role = token.role // type error will gone bec in next-auth.d.ts we added role
+    if(token.sub && session.user && token.role){
+      session.user.role = token.role as UserRole // type error will gone bec in next-auth.d.ts we added role
     }
 
     return session;
